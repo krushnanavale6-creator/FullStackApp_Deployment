@@ -11,7 +11,7 @@
  * property name or endpoint, update API_BASE / payload mapping below to match it.
  */
 
-const API_BASE = "http://localhost:5000/api";
+const API_BASE = "/api";
 const EXPIRING_WITHIN_DAYS = 7;
 const PLAN_MONTHS = Object.freeze({ "1 month": 1, "3 months": 3, "6 months": 6, "1 year": 12 });
 
