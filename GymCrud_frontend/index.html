@@ -13,6 +13,109 @@
   <script src="Gym.js" defer></script>
 </head>
 <body>
+
+  <!-- Authentication screen -->
+  <section class="auth-screen" id="authScreen">
+    <div class="auth-card">
+
+      <a class="brand auth-brand" href="#" aria-label="Forge Fitness">
+        <span class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </span>
+        <span class="brand-copy">
+          <strong>FORGE<span>FITNESS</span></strong>
+          <small>MEMBER MANAGEMENT</small>
+        </span>
+      </a>
+
+      <div class="auth-heading">
+        <span class="section-kicker" id="authEyebrow">YOUR NEXT CHAPTER STARTS HERE</span>
+        <h1 id="authTitle">WELCOME<br><span>BACK.</span></h1>
+        <p id="authDescription">
+          Sign in to access your Forge Fitness workspace.
+        </p>
+      </div>
+
+      <div class="auth-tabs" role="group" aria-label="Authentication options">
+        <button type="button" class="auth-tab active"
+                id="showLoginBtn" aria-pressed="true">
+          Sign in
+        </button>
+        <button type="button" class="auth-tab"
+                id="showRegisterBtn" aria-pressed="false">
+          Create account
+        </button>
+      </div>
+
+      <p class="auth-message" id="authMessage"
+         role="status" aria-live="polite" hidden></p>
+
+      <!-- Existing user login -->
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginEmail">Email address <span>*</span></label>
+          <input class="in" id="loginEmail" type="email"
+                 autocomplete="email" placeholder="you@example.com" required>
+        </div>
+
+        <div class="field">
+          <label for="loginPassword">Password <span>*</span></label>
+          <input class="in" id="loginPassword" type="password"
+                 autocomplete="current-password"
+                 placeholder="Enter your password" required>
+        </div>
+
+        <button class="button button-primary auth-submit"
+                id="loginSubmitBtn" type="submit">
+          <span>Sign in to workspace</span><span aria-hidden="true">↗</span>
+        </button>
+      </form>
+
+      <!-- New user registration -->
+      <form id="registerForm" hidden>
+        <div class="field">
+          <label for="registerName">Full name <span>*</span></label>
+          <input class="in" id="registerName" type="text"
+                 autocomplete="name" maxlength="100"
+                 placeholder="Enter your full name" required>
+        </div>
+
+        <div class="field">
+          <label for="registerEmail">Email address <span>*</span></label>
+          <input class="in" id="registerEmail" type="email"
+                 autocomplete="email" placeholder="you@example.com" required>
+        </div>
+
+        <div class="field">
+          <label for="registerPassword">Password <span>*</span></label>
+          <input class="in" id="registerPassword" type="password"
+                 autocomplete="new-password" minlength="8"
+                 placeholder="At least 8 characters" required>
+        </div>
+
+        <button class="button button-primary auth-submit"
+                id="registerSubmitBtn" type="submit">
+          <span>Create your account</span><span aria-hidden="true">↗</span>
+        </button>
+      </form>
+
+      <p class="auth-footnote">
+        Your account gives you access to your authenticated workspace.
+      </p>
+    </div>
+
+    <div class="auth-visual" aria-hidden="true">
+      <div class="auth-visual-overlay"></div>
+      <div class="auth-visual-content">
+        <span class="section-kicker">FORGE FITNESS / 01</span>
+        <h2>DISCIPLINE<br>BUILDS <span>PROGRESS.</span></h2>
+        <p>One workspace. Your information. Your next move.</p>
+      </div>
+      <span class="auth-visual-mark">FF</span>
+    </div>
+  </section>
+  <!-- End authentication screen -->
+
   <div class="announcement-bar">
     <span class="announcement-dot" aria-hidden="true"></span>
     <p>YOUR WORK. YOUR PACE. YOUR NEXT PERSONAL BEST.</p>
@@ -35,6 +138,39 @@
         <a href="#members" class="nav-link">Members</a>
         <a href="#testimonials" class="nav-link">Stories</a>
         <a class="nav-cta" href="#member-form">+ Add member</a>
+        
+<div class="profile-area" id="profileArea" hidden>
+  <button class="profile-trigger" id="profileTrigger"
+          type="button" aria-label="Open your profile"
+          aria-expanded="false" aria-controls="profileMenu">
+    <span class="profile-avatar" id="profileAvatar">U</span>
+    <span class="profile-trigger-name" id="profileTriggerName">Account</span>
+    <span aria-hidden="true">⌄</span>
+  </button>
+
+  <div class="profile-menu" id="profileMenu" hidden>
+    <div class="profile-menu-heading">YOUR ACCOUNT</div>
+
+    <div class="profile-identity">
+      <span class="profile-avatar profile-avatar-large"
+            id="profileMenuAvatar">U</span>
+      <div>
+        <strong id="profileName">User</strong>
+        <span id="profileEmail">user@example.com</span>
+      </div>
+    </div>
+
+    <div class="profile-detail">
+      <span>Account role</span>
+      <strong id="profileRole">ROLE_USER</strong>
+    </div>
+
+    <button class="profile-logout" id="logoutBtn" type="button">
+      <span aria-hidden="true">↪</span> Sign out
+    </button>
+  </div>
+</div>
+
       </div>
     </nav>
   </header>

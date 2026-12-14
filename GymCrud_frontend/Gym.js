@@ -11,7 +11,8 @@
  * property name or endpoint, update API_BASE / payload mapping below to match it.
  */
 
-const API_BASE = "/api";
+const API_ROOT = "http://localhost:5000";
+const API_BASE = `${API_ROOT}/api`;
 const EXPIRING_WITHIN_DAYS = 7;
 const PLAN_MONTHS = Object.freeze({ "1 month": 1, "3 months": 3, "6 months": 6, "1 year": 12 });
 
@@ -82,10 +83,378 @@ function init() {
   // Pre-fill today's local date to reduce typing for a new record.
   $("joinDateInput").value = todayString();
   $("currentYear").textContent = String(new Date().getFullYear());
+
   setupNavigation();
-  setupPlanSelection();
+setupPlanSelection();
+setupAuthentication();
+checkCurrentSession();
+  // setupNavigation();
+  // setupPlanSelection();
+  // // fetchMembers();
+}
+
+
+/* =========================================
+   AUTHENTICATION
+   ========================================= */
+
+let currentUser = null;
+let csrfDetails = null;
+
+function setupAuthentication() {
+  $("showLoginBtn").addEventListener("click", () => {
+    showAuthMode("login");
+  });
+
+  $("showRegisterBtn").addEventListener("click", () => {
+    showAuthMode("register");
+  });
+
+  $("loginForm").addEventListener("submit", handleLogin);
+  $("registerForm").addEventListener("submit", handleRegister);
+
+  $("profileTrigger").addEventListener("click", () => {
+    const menu = $("profileMenu");
+    const isOpening = menu.hidden;
+
+    menu.hidden = !isOpening;
+    $("profileTrigger").setAttribute("aria-expanded", String(isOpening));
+  });
+
+  $("logoutBtn").addEventListener("click", handleLogout);
+
+  document.addEventListener("click", (event) => {
+    const area = $("profileArea");
+
+    if (area && !area.contains(event.target)) {
+      $("profileMenu").hidden = true;
+      $("profileTrigger").setAttribute("aria-expanded", "false");
+    }
+  });
+}
+
+function showAuthMode(mode) {
+  const isLogin = mode === "login";
+
+  $("loginForm").hidden = !isLogin;
+  $("registerForm").hidden = isLogin;
+
+  $("showLoginBtn").classList.toggle("active", isLogin);
+  $("showRegisterBtn").classList.toggle("active", !isLogin);
+
+  $("showLoginBtn").setAttribute("aria-pressed", String(isLogin));
+  $("showRegisterBtn").setAttribute("aria-pressed", String(!isLogin));
+
+  $("authEyebrow").textContent = isLogin
+    ? "YOUR NEXT CHAPTER STARTS HERE"
+    : "START YOUR NEXT CHAPTER";
+
+  $("authTitle").innerHTML = isLogin
+    ? "WELCOME<br><span>BACK.</span>"
+    : "JOIN THE<br><span>MOVEMENT.</span>";
+
+  $("authDescription").textContent = isLogin
+    ? "Sign in to access your Forge Fitness workspace."
+    : "Create your account to access your Forge Fitness workspace.";
+
+  clearAuthMessage();
+}
+
+function showAuthMessage(message, isError = true) {
+  const element = $("authMessage");
+
+  element.textContent = message;
+  element.hidden = false;
+  element.style.borderColor = isError ? "#68413b" : "#475b27";
+  element.style.background = isError ? "#291b18" : "#202719";
+  element.style.color = isError ? "#ffb6a7" : "#d9fa56";
+}
+
+function clearAuthMessage() {
+  const element = $("authMessage");
+  element.textContent = "";
+  element.hidden = true;
+}
+
+function setAuthButtonLoading(buttonId, isLoading, loadingText, normalText) {
+  const button = $(buttonId);
+
+  button.disabled = isLoading;
+  button.querySelector("span").textContent = isLoading
+    ? loadingText
+    : normalText;
+}
+
+/* Fetch a CSRF token using the existing backend endpoint. */
+async function getCsrfDetails() {
+  const response = await fetch(`${API_BASE}/auth/csrf`, {
+    method: "GET",
+    credentials: "include",
+    headers: { Accept: "application/json" }
+  });
+
+  if (!response.ok) {
+    throw new Error(`Could not obtain CSRF token (${response.status}).`);
+  }
+
+  const details = await response.json();
+
+  if (!details.token || !details.headerName) {
+    throw new Error(
+      "The CSRF endpoint did not return token and headerName."
+    );
+  }
+
+  csrfDetails = details;
+  return details;
+}
+
+/*
+ * Use this helper for backend requests.
+ * It sends session cookies and adds CSRF headers to
+ * POST, PUT, PATCH and DELETE requests.
+ */
+async function apiFetch(url, options = {}) {
+  const method = (options.method || "GET").toUpperCase();
+  const headers = new Headers(options.headers || {});
+
+  if (!["GET", "HEAD", "OPTIONS", "TRACE"].includes(method)) {
+    const csrf = await getCsrfDetails();
+    headers.set(csrf.headerName, csrf.token);
+  }
+
+  return fetch(url, {
+    ...options,
+    method,
+    headers,
+    credentials: "include"
+  });
+}
+
+async function checkCurrentSession() {
+  try {
+    const response = await apiFetch(`${API_BASE}/auth/me`, {
+      headers: { Accept: "application/json" }
+    });
+
+    if (!response.ok) {
+      showAuthenticationScreen();
+      return;
+    }
+
+    const user = await response.json();
+
+    if (!user || !user.email || !user.name) {
+      showAuthenticationScreen();
+      return;
+    }
+
+    enterAuthenticatedWorkspace(user);
+  } catch (error) {
+    console.error("Session check failed:", error);
+    showAuthenticationScreen();
+  }
+}
+
+function showAuthenticationScreen() {
+  currentUser = null;
+
+  document.body.classList.remove("is-authenticated");
+  $("authScreen").hidden = false;
+  $("profileArea").hidden = true;
+  $("profileMenu").hidden = true;
+  $("profileTrigger").setAttribute("aria-expanded", "false");
+}
+
+function enterAuthenticatedWorkspace(user) {
+  currentUser = user;
+
+  const name = user.name.trim();
+  const firstName = name.split(/\s+/)[0];
+  const initial = firstName.charAt(0).toUpperCase();
+
+  $("profileAvatar").textContent = initial;
+  $("profileMenuAvatar").textContent = initial;
+  $("profileTriggerName").textContent = firstName;
+  $("profileName").textContent = name;
+  $("profileEmail").textContent = user.email;
+  $("profileRole").textContent = user.role || "ROLE_USER";
+
+  $("authScreen").hidden = true;
+  $("profileArea").hidden = false;
+  $("profileMenu").hidden = true;
+
+  document.body.classList.add("is-authenticated");
+
   fetchMembers();
 }
+
+/* Login existing account. */
+async function handleLogin(event) {
+  event.preventDefault();
+  clearAuthMessage();
+
+  const email = $("loginEmail").value.trim().toLowerCase();
+  const password = $("loginPassword").value;
+
+  setAuthButtonLoading(
+    "loginSubmitBtn",
+    true,
+    "Signing in...",
+    "Sign in to workspace"
+  );
+
+  try {
+    const response = await apiFetch(`${API_BASE}/auth/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json"
+      },
+      body: JSON.stringify({ email, password })
+    });
+
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        result.message || result.error || "Invalid email or password."
+      );
+    }
+
+    const meResponse = await apiFetch(`${API_BASE}/auth/me`, {
+      headers: { Accept: "application/json" }
+    });
+
+    if (!meResponse.ok) {
+      throw new Error("Login succeeded, but the user session could not be verified.");
+    }
+
+    const user = await meResponse.json();
+
+    $("loginForm").reset();
+    enterAuthenticatedWorkspace(user);
+  } catch (error) {
+    console.error("Login failed:", error);
+    showAuthMessage(error.message || "Unable to sign in. Check the backend connection.");
+  } finally {
+    setAuthButtonLoading(
+      "loginSubmitBtn",
+      false,
+      "Signing in...",
+      "Sign in to workspace"
+    );
+  }
+}
+
+/* Register a new account. */
+async function handleRegister(event) {
+  event.preventDefault();
+  clearAuthMessage();
+
+  const name = $("registerName").value.trim();
+  const email = $("registerEmail").value.trim().toLowerCase();
+  const password = $("registerPassword").value;
+
+  if (!name) {
+    showAuthMessage("Please enter your full name.");
+    return;
+  }
+
+  if (password.length < 8) {
+    showAuthMessage("Your password must contain at least 8 characters.");
+    return;
+  }
+
+  setAuthButtonLoading(
+    "registerSubmitBtn",
+    true,
+    "Creating account...",
+    "Create your account"
+  );
+
+  try {
+    const response = await apiFetch(`${API_BASE}/auth/register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json"
+      },
+      body: JSON.stringify({ name, email, password })
+    });
+
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        result.message || result.error || "Unable to create your account."
+      );
+    }
+
+    /*
+     * Your current backend registers and authenticates the
+     * new user in the same request. Verify that session.
+     */
+    const meResponse = await apiFetch(`${API_BASE}/auth/me`, {
+      headers: { Accept: "application/json" }
+    });
+
+    if (!meResponse.ok) {
+      throw new Error(
+        "Account created, but the session could not be verified. Please sign in."
+      );
+    }
+
+    const user = await meResponse.json();
+
+    $("registerForm").reset();
+    enterAuthenticatedWorkspace(user);
+  } catch (error) {
+    console.error("Registration failed:", error);
+    showAuthMessage(error.message || "Unable to register. Check the backend connection.");
+  } finally {
+    setAuthButtonLoading(
+      "registerSubmitBtn",
+      false,
+      "Creating account...",
+      "Create your account"
+    );
+  }
+}
+
+/* Sign out and invalidate the server-side session. */
+async function handleLogout() {
+  const button = $("logoutBtn");
+  button.disabled = true;
+  button.textContent = "Signing out...";
+
+  try {
+    const response = await apiFetch(`${API_ROOT}/logout`, {
+      method: "POST",
+      headers: { Accept: "application/json" }
+    });
+
+    /*
+     * Spring Security's default logout may redirect to
+     * /login. A redirect is expected with the default setup.
+     */
+    if (!response.ok) {
+      throw new Error(`Sign-out failed (${response.status}).`);
+    }
+
+    csrfDetails = null;
+    showAuthenticationScreen();
+    showAuthMode("login");
+    showAuthMessage("You have signed out.", false);
+  } catch (error) {
+    console.error("Sign-out failed:", error);
+    toast(error.message || "Could not sign out. Please try again.", "error");
+  } finally {
+    button.disabled = false;
+    button.innerHTML = '<span aria-hidden="true">↪</span> Sign out';
+  }
+}
+
 
 function setupNavigation() {
   const toggle = $("navToggle");
@@ -136,7 +505,7 @@ function setupPlanSelection() {
 async function fetchMembers() {
   setLoading(true);
   try {
-    const response = await fetch(`${API_BASE}/members`, { headers: { Accept: "application/json" } });
+    const response = await apiFetch(`${API_BASE}/members`, { headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error(`Server returned ${response.status}`);
     const data = await response.json();
     if (!Array.isArray(data)) throw new Error("The member endpoint did not return a JSON array.");
@@ -155,7 +524,7 @@ async function fetchMembers() {
 }
 
 async function createMember(member) {
-  const response = await fetch(`${API_BASE}/members`, {
+  const response = await apiFetch(`${API_BASE}/members`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -172,7 +541,7 @@ async function createMember(member) {
 }
 
 async function updateMember(id, payload) {
-  const response = await fetch(`${API_BASE}/${encodeURIComponent(id)}`, {
+  const response = await apiFetch(`${API_BASE}/${encodeURIComponent(id)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(payload)
@@ -183,7 +552,7 @@ async function updateMember(id, payload) {
 }
 
 async function deleteMemberRequest(id) {
-  const response = await fetch(`${API_BASE}/${encodeURIComponent(id)}`, { method: "DELETE" });
+  const response = await apiFetch(`${API_BASE}/${encodeURIComponent(id)}`, { method: "DELETE" });
   if (!response.ok) throw new Error(await getResponseError(response));
 }
 
